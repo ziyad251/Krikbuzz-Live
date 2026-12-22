@@ -26,12 +26,42 @@ npm install
 cp .env.example .env
 ```
 
-Create the PostgreSQL database, set `DATABASE_URL` and `JWT_SECRET`, then:
+Create a Neon project and database, then copy its connection strings into `.env`:
+
+1. In Neon, create a project and database named `krikbuzz_live`.
+2. From the Neon connection details, copy the **pooled** connection string to `DATABASE_URL`.
+3. Copy the **direct** connection string to `DIRECT_URL`.
+4. Set `JWT_SECRET` to a long random value.
+5. Keep pooled settings on `DATABASE_URL`: `sslmode=require`, `pgbouncer=true`, and a bounded connection limit.
+6. Use `DIRECT_URL` only for migrations and other direct database operations.
+
+Example format:
+
+```dotenv
+DATABASE_URL="postgresql://NEON_USER:NEON_PASSWORD@ep-example-pooler.REGION.aws.neon.tech/krikbuzz_live?sslmode=require&pgbouncer=true&connect_timeout=15&pool_timeout=20&connection_limit=10"
+DIRECT_URL="postgresql://NEON_USER:NEON_PASSWORD@ep-example.REGION.aws.neon.tech/krikbuzz_live?sslmode=require&connect_timeout=15"
+```
+
+Generate the Prisma client and validate the Neon-backed configuration:
 
 ```bash
 npm run prisma:generate --workspace=server
+npm run prisma:validate --workspace=server
+```
+
+Development migration:
+
+```bash
 npm run prisma:migrate --workspace=server
 ```
+
+AWS EC2 production migration:
+
+```bash
+npm run prisma:migrate:deploy --workspace=server
+```
+
+Run migration deploys only after setting real Neon `DATABASE_URL` and `DIRECT_URL` values on the server. Prisma migrations use `DIRECT_URL`; application runtime queries use the Neon pooled `DATABASE_URL`. Neon credentials must remain in environment variables and must never be committed.
 
 ## Running locally
 

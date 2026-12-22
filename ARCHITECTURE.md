@@ -16,6 +16,12 @@ Express is organized into configuration, routes, controllers, services, reposito
 
 Day 1 introduces the `User` model with role-based access (`fan` or `admin`) and unique email constraints. Match, delivery, prediction, chat, and leaderboard models will be added in later milestones.
 
+## Neon PostgreSQL
+
+Neon PostgreSQL is the primary persistent database. Prisma runtime queries use the pooled `DATABASE_URL` connection, while migrations and direct operations use `DIRECT_URL`. The pooled URL enables pgBouncer and a bounded connection limit to remain safe for many application instances. SSL is required by Neon.
+
+The EC2 application process receives `DATABASE_URL` and `DIRECT_URL` through environment variables or the PM2 environment; neither credential is committed or exposed to the Vercel frontend.
+
 ## Authentication
 
 Passwords are bcrypt-hashed. Authentication uses signed JWT bearer tokens and role checks run in backend middleware. Auth responses never include password hashes.
