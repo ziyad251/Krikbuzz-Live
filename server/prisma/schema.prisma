@@ -35,6 +35,17 @@ enum WicketKind {
   HIT_WICKET
 }
 
+enum PredictionBucket {
+  ZERO_TO_FIVE
+  SIX_TO_TEN
+  ELEVEN_PLUS
+}
+
+enum PredictionStatus {
+  PENDING
+  SCORED
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -43,6 +54,7 @@ model User {
   role         UserRole @default(fan)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  predictions  Prediction[]
 
   @@index([email])
   @@map("users")
@@ -63,6 +75,7 @@ model Match {
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
   deliveries            Delivery[]
+  predictions           Prediction[]
 
   @@map("matches")
 }
@@ -96,4 +109,26 @@ model Delivery {
   @@index([matchId, seq])
   @@index([matchId, inningsId, seq])
   @@map("deliveries")
+}
+
+model Prediction {
+  id              String           @id @default(uuid())
+  userId          String
+  matchId         String
+  inningsId       String
+  innings         Int
+  over            Int
+  predictedBucket PredictionBucket
+  actualBucket    PredictionBucket?
+  points          Int              @default(0)
+  status          PredictionStatus @default(PENDING)
+  createdAt       DateTime         @default(now())
+  scoredAt        DateTime?
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match           Match            @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, matchId, inningsId, over])
+  @@index([matchId, inningsId, over, status])
+  @@index([userId, matchId, status])
+  @@map("predictions")
 }
