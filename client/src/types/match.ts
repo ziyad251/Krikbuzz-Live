@@ -8,6 +8,8 @@ export interface MatchSummary {
   battingTeam: string;
   bowlingTeam: string;
   maxOvers: number;
+  upcomingOver: number;
+  predictionOpen: boolean;
   createdAt: string;
 }
 

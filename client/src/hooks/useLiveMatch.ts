@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBalls, getMatch } from "../services/match";
 import type { Delivery, MatchResponse } from "../types/match";
+import type {
+  LeaderboardEntry,
+  PredictionEvent
+} from "../types/prediction";
 
 const DEMO_MATCH_ID = "demo";
 const MAX_RECONNECT_DELAY_MS = 15_000;
@@ -31,6 +35,17 @@ function isBallMessage(value: unknown): value is BallMessage {
     && message.ball?.seq === message.seq;
 }
 
+function isPredictionEvent(value: unknown): value is PredictionEvent {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const event = value as { type?: string };
+  return event.type === "prediction_submitted"
+    || event.type === "prediction_locked"
+    || event.type === "prediction_result"
+    || event.type === "leaderboard_updated";
+}
+
 function websocketBaseUrl() {
   const configured = import.meta.env.VITE_WS_URL as string | undefined;
   if (configured) {
@@ -47,6 +62,8 @@ export function useLiveMatch() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [predictionEvent, setPredictionEvent] = useState<PredictionEvent | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
   const lastSequence = useRef(0);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<number | null>(null);
@@ -150,11 +167,32 @@ export function useLiveMatch() {
     socket.addEventListener("message", (event) => {
       try {
         const message = JSON.parse(event.data) as unknown;
-        if (!isBallMessage(message)) {
-          setError("Received an invalid live update");
+        if (isBallMessage(message)) {
+          handleBall(message);
           return;
         }
-        handleBall(message);
+        if (isPredictionEvent(message)) {
+          setPredictionEvent(message);
+          if (message.type === "prediction_locked") {
+            setMatchResponse((current) => current
+              ? {
+                  ...current,
+                  match: {
+                    ...current.match,
+                    predictionOpen: false
+                  }
+                }
+              : current
+            );
+          }
+          if (message.type === "leaderboard_updated") {
+            setLeaderboard(message.leaderboard);
+          }
+          return;
+        }
+        if (!isBallMessage(message)) {
+          setError("Received an invalid live update");
+        }
       } catch {
         setError("Received an invalid live update");
       }
@@ -240,6 +278,8 @@ export function useLiveMatch() {
     loading,
     error,
     status,
+    predictionEvent,
+    leaderboard,
     refresh
   };
 }

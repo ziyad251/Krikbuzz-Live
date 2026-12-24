@@ -21,6 +21,7 @@ export const matchService = {
       throw new MatchNotFoundError(id);
     }
 
+    const state = parseMatchState(match.state);
     const deliveries = await matchRepository.getAllBalls(id);
     const scoreboard = calculateScoreboard(match, deliveries);
     return {
@@ -31,7 +32,9 @@ export const matchService = {
         currentInnings: match.currentInnings,
         battingTeam: match.battingTeam,
         bowlingTeam: match.bowlingTeam,
-        maxOvers: match.maxOvers
+        maxOvers: match.maxOvers,
+        upcomingOver: state.currentOver + 1,
+        predictionOpen: !state.overStarted && state.currentBall === 0
       },
       scoreboard
     };

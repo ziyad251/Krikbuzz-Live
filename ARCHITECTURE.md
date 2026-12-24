@@ -31,6 +31,13 @@ The `Delivery` model stores every persisted delivery:
 
 `Delivery.matchId` references `Match.id` with cascade deletion. `(matchId, seq)` is unique.
 
+The `Prediction` model stores:
+
+- user, match, innings session ID, innings, and 1-based over;
+- predicted bucket, actual bucket, points, status, creation time, and scoring time.
+
+The unique key `(userId, matchId, inningsId, over)` prevents duplicate fan predictions. `status` is `PENDING` or `SCORED`.
+
 ## Neon PostgreSQL
 
 Neon PostgreSQL is the primary persistent database. Prisma runtime queries use the pooled `DATABASE_URL` connection, while migrations and direct operations use `DIRECT_URL`. The pooled URL enables pgBouncer and a bounded connection limit to remain safe for many application instances. SSL is required by Neon.
@@ -94,6 +101,33 @@ The simulator publishes only the delivery returned by the successful Prisma tran
 The React hook opens a WebSocket with the latest sequence. It tracks connection status, deduplicates sequence numbers, and stores out-of-order messages for ordered processing. If a sequence gap is detected, it uses REST `GET /api/matches/:id/balls?since=<seq>` as a recovery mechanism and refreshes the scoreboard.
 
 On socket close, the hook reconnects with exponential backoff from one second to fifteen seconds, preserving the last sequence. Authentication failures are surfaced as an auth-required state. Initial REST loading remains as a recovery/fallback mechanism, but live updates are WebSocket-driven.
+
+## Prediction workflow
+
+The backend validates a prediction against persisted match state rather than trusting frontend timing. The current innings must match, the requested 1-based over must equal `currentOver + 1`, and `overStarted` must be false with zero balls in the current over.
+
+The match engine sets `overStarted` for every delivery. It resets to false only when six legal deliveries complete the over and the next over begins. Wide and no-ball deliveries therefore lock predictions even though they do not advance the legal-ball count.
+
+The prediction repository uses a transaction and a database unique constraint for concurrent submission safety. The API returns conflict status for duplicates.
+
+## Prediction scoring
+
+After every committed simulator delivery, the scoring service queries pending predictions and checks whether each corresponding innings session/over has six legal deliveries. Incomplete over predictions remain pending.
+
+The transaction calculates the actual bucket from the persisted run sum and updates each prediction only when `status` is still `PENDING`. A retry cannot award points twice. The service then publishes user-specific prediction results and a leaderboard update.
+
+Scoring is restart-safe because pending predictions remain pending until the conditional update succeeds. On server startup, the scoring service reconciles completed pending overs.
+
+## Prediction WebSocket events
+
+The existing WebSocket hub accepts additional event types:
+
+- `prediction_submitted`: user-specific confirmation after a successful submission.
+- `prediction_locked`: broadcast to all match fans after the first delivery of an over commits.
+- `prediction_result`: user-specific actual bucket and points after scoring.
+- `leaderboard_updated`: broadcast to all match fans with ranked totals.
+
+The WebSocket client registry stores `userId`. User-specific events are sent only to the matching user. Lock and leaderboard events contain no sensitive prediction details.
 
 ## WebSocket known limitations
 

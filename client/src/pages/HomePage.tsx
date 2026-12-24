@@ -2,10 +2,28 @@ import { useAuth } from "../context/AuthContext";
 import BallFeed from "../components/BallFeed";
 import Scorecard from "../components/Scorecard";
 import { useLiveMatch } from "../hooks/useLiveMatch";
+import { usePredictions } from "../hooks/usePredictions";
+import PredictionPanel from "../components/PredictionPanel";
+import LeaderboardPanel from "../components/LeaderboardPanel";
 
 export default function HomePage() {
   const { user, logout } = useAuth();
-  const { matchResponse, balls, loading, error, status, refresh } = useLiveMatch();
+  const {
+    matchResponse,
+    balls,
+    loading,
+    error,
+    status,
+    predictionEvent,
+    leaderboard: liveLeaderboard,
+    refresh
+  } = useLiveMatch();
+  const predictionState = usePredictions({
+    matchId: "demo",
+    user,
+    predictionEvent,
+    leaderboardEvent: liveLeaderboard
+  });
   const statusLabel = status === "connected"
     ? "Live"
     : status === "auth-required"
@@ -55,6 +73,27 @@ export default function HomePage() {
         <div className="mt-5 space-y-5">
           <Scorecard response={matchResponse} />
           <BallFeed balls={balls} />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <PredictionPanel
+              match={matchResponse.match}
+              predictions={predictionState.predictions}
+              loading={predictionState.loading}
+              error={predictionState.error}
+              submitting={predictionState.submitting}
+              confirmation={predictionState.confirmation}
+              onSubmit={(bucket) => predictionState.submit(
+                matchResponse.match.currentInnings,
+                matchResponse.match.upcomingOver,
+                bucket
+              )}
+            />
+            <LeaderboardPanel
+              entries={predictionState.leaderboard}
+              currentUserId={user?.id}
+              loading={predictionState.loading}
+              disconnected={status !== "connected"}
+            />
+          </div>
         </div>
       )}
     </main>

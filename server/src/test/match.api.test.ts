@@ -116,5 +116,7 @@ describe("match API", () => {
     expect(response.body.scoreboard.totalRuns).toBe(6);
     expect(response.body.scoreboard.wickets).toBe(1);
     expect(response.body.scoreboard.legalBalls).toBe(3);
+    expect(response.body.match.upcomingOver).toBe(1);
+    expect(response.body.match.predictionOpen).toBe(true);
   });
 });

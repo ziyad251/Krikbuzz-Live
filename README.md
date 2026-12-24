@@ -11,7 +11,7 @@ A full-stack, real-time cricket match centre built with React, Vite, Express, Po
 - Background simulator that runs without frontend connections
 - Authenticated native WebSocket ball-by-ball delivery
 - Replay-to-live synchronization and automatic reconnection
-- Predictions and leaderboard (planned milestone)
+- Authenticated over predictions and live leaderboard
 - Fan chat and Ask the Match (planned milestone)
 - Gemini-powered commentary and moderation (planned milestone)
 
@@ -104,6 +104,17 @@ The `ball` object contains the complete delivery record. Clients should keep the
 
 Replay-to-live synchronization uses a per-match server queue. A connection acquires the match queue, queries persisted deliveries, sends replay messages, and registers the client before releasing the queue. Live broadcasts use the same queue. This ensures a delivery committed during replay is either included in the database query or delivered after replay; sequence deduplication prevents duplicates.
 
+Prediction WebSocket events use these shapes:
+
+```json
+{ "type": "prediction_submitted", "matchId": "demo", "userId": "...", "prediction": { "innings": 1, "over": 1, "bucket": "6-10", "status": "PENDING" } }
+{ "type": "prediction_locked", "matchId": "demo", "innings": 1, "over": 1 }
+{ "type": "prediction_result", "matchId": "demo", "userId": "...", "innings": 1, "over": 1, "actualBucket": "6-10", "points": 10 }
+{ "type": "leaderboard_updated", "matchId": "demo", "leaderboard": [] }
+```
+
+`prediction_submitted` and `prediction_result` are user-specific. `prediction_locked` and `leaderboard_updated` are broadcast to all fans of the match.
+
 ## Match API
 
 - `GET /api/matches`
@@ -149,6 +160,50 @@ Replay-to-live synchronization uses a per-match server queue. A connection acqui
 ```
 
 The `since` value is a non-negative integer. Returned deliveries are ordered by increasing `seq`, and only deliveries after `since` are included.
+
+## Prediction APIs
+
+- `POST /api/matches/:id/predictions`
+- `GET /api/matches/:id/predictions`
+- `GET /api/matches/:id/leaderboard`
+
+Prediction submission requires a fan JWT bearer token:
+
+```json
+{
+  "innings": 1,
+  "over": 5,
+  "bucket": "6-10"
+}
+```
+
+Supported buckets are `0-5`, `6-10`, and `11+`. The backend validates the match, current innings, upcoming over, open/locked state, bucket, and duplicate constraint. Admin users cannot submit fan predictions.
+
+`GET /api/matches/:id/predictions` returns the authenticated user's predictions. `GET /api/matches/:id/leaderboard` returns:
+
+```json
+{
+  "leaderboard": [
+    {
+      "rank": 1,
+      "user": { "id": "...", "name": "..." },
+      "points": 40
+    }
+  ]
+}
+```
+
+## Prediction locking and scoring
+
+Predictions are accepted only for the current upcoming over before its first delivery. The match engine records `overStarted` on every delivery, including wides and no-balls, so an illegal first delivery still locks the over.
+
+After six legal deliveries complete an over, the backend sums persisted `totalRuns` for that match, innings session, and over:
+
+- 0-5 runs: `0-5`
+- 6-10 runs: `6-10`
+- 11 or more runs: `11+`
+
+Scoring is exact bucket 10 points, adjacent bucket 3 points, and non-adjacent bucket 0 points. Scoring uses a Prisma transaction and `status: PENDING` → `SCORED` conditional updates, making retries and server restarts idempotent.
 
 ## Authentication API
 
@@ -198,6 +253,8 @@ The backend suite covers authentication, match-engine scoring, wickets, extras, 
 
 The 50-client test records a maximum delivery latency measurement for 20 sequential deliveries. The actual result depends on the machine and network.
 
+The backend suite additionally covers prediction submission, fan/admin authorization, invalid buckets, duplicate/concurrent submissions, over locking, exact/adjacent/incorrect scoring, incomplete-over handling, duplicate scoring prevention, leaderboard ranking, and WebSocket prediction events.
+
 ## Environment variables
 
 See `.env.example`. Never commit real credentials.
@@ -207,6 +264,6 @@ See `.env.example`. Never commit real credentials.
 - Day 1 foundation and authentication: implemented
 - Live match engine and persistent demo simulator: implemented
 - Native WebSockets, replay, reconnection, and frontend live updates: implemented
-- Predictions: pending
+- Predictions and live leaderboard: implemented
 - Chat and AI: pending
 - UI polish and deployment: pending
