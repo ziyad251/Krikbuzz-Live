@@ -3,9 +3,17 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { prisma } from "./config/prisma";
 import { demoSimulator } from "./simulator";
+import { matchRepository } from "./repositories/match.repository";
+import { deliveryEvents } from "./websocket/delivery.events";
+import { createWebSocketServer } from "./websocket/websocket.server";
 
 const app = createApp();
 const server = http.createServer(app);
+const webSocketHub = createWebSocketServer(server, {
+  repository: matchRepository
+});
+
+deliveryEvents.subscribe((delivery) => webSocketHub.publish(delivery));
 
 server.listen(env.port, () => {
   console.log(`Krikbuzz Live API listening on port ${env.port}`);
@@ -14,6 +22,7 @@ server.listen(env.port, () => {
 
 async function shutdown() {
   await demoSimulator.stop();
+  await webSocketHub.close();
   server.close();
   await prisma.$disconnect();
   process.exit(0);

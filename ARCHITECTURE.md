@@ -69,7 +69,38 @@ The `(matchId, seq)` uniqueness constraint prevents duplicate sequence writes. A
 
 `GET /api/matches/:id/balls?since=<seq>` queries deliveries with `seq > since`, ordered ascending.
 
-The frontend polls the match and ball-history APIs every 2.5 seconds. It tracks the latest sequence and requests only new deliveries after the initial load.
+The frontend initially loads the match and ball history through REST, then opens an authenticated WebSocket with the latest sequence. REST remains a recovery mechanism for sequence gaps and failed connections.
+
+## WebSocket architecture
+
+The Express HTTP server attaches a native `ws` server with `noServer: true`. The `/ws` upgrade path accepts `matchId`, `since`, and `token` query parameters. The token is verified with the same JWT secret and payload rules used by REST authentication.
+
+The WebSocket registry stores each open socket with its requested match and last sent sequence. A per-match queue serializes replay and live publication. This avoids a query/subscribe race:
+
+1. Authenticate the JWT and validate the match.
+2. Acquire the per-match queue.
+3. Query `Delivery` rows with `seq > since`.
+4. Send replay rows in ascending sequence order.
+5. Register the client and set its last sent sequence.
+6. Release the queue.
+7. Process live persisted deliveries through the same queue.
+
+If a delivery commits while replay is running, the database query either includes it or the queued live publication sends it after replay. The client deduplicates by sequence.
+
+The simulator publishes only the delivery returned by the successful Prisma transaction. The event bus forwards that persisted delivery to the WebSocket hub. A database-backed simulator lease prevents multiple process instances from generating duplicate deliveries.
+
+## Frontend reconnection
+
+The React hook opens a WebSocket with the latest sequence. It tracks connection status, deduplicates sequence numbers, and stores out-of-order messages for ordered processing. If a sequence gap is detected, it uses REST `GET /api/matches/:id/balls?since=<seq>` as a recovery mechanism and refreshes the scoreboard.
+
+On socket close, the hook reconnects with exponential backoff from one second to fifteen seconds, preserving the last sequence. Authentication failures are surfaced as an auth-required state. Initial REST loading remains as a recovery/fallback mechanism, but live updates are WebSocket-driven.
+
+## WebSocket known limitations
+
+- The current server has process-local client registry and per-match queues. Redis Pub/Sub is not yet enabled, so horizontal EC2 instances do not share broadcasts.
+- Authentication uses a JWT query parameter because browsers cannot set an Authorization header on native WebSocket connections. TLS/WSS and proxy configuration are required in production.
+- The simulator is designated by a database lease, but horizontal scaling requires one active simulator process or a distributed scheduler.
+- The 50-client test measures in-process loopback latency, not production internet latency.
 
 ## Deployment and scaling
 
@@ -77,7 +108,7 @@ The backend remains compatible with a single Ubuntu EC2 instance behind Nginx an
 
 The database-backed simulator lease prevents duplicate simulator instances on one process. Horizontal scaling will require one designated simulator instance or a distributed scheduler. Redis Pub/Sub can later broadcast persisted deliveries across backend instances.
 
-At high fan concurrency, the current polling API becomes more expensive than WebSockets. The next milestone should add native WebSockets with replay-to-live synchronization and Redis Pub/Sub for horizontal fan-out.
+Native WebSockets now provide process-local fan-out. Redis Pub/Sub remains the next scaling step for horizontal fan-out across multiple EC2 instances.
 
 ## Planned real-time architecture
 

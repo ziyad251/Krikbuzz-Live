@@ -8,6 +8,7 @@ import {
 import { parseMatchState } from "../services/match.state";
 import {
   PersistDeliveryInput,
+  PersistedDelivery,
   SimulatorLockLostError
 } from "../repositories/match.repository";
 
@@ -22,7 +23,7 @@ export interface SimulatorRepository {
   acquireSimulatorLock(matchId: string, instanceId: string, leaseUntil: Date): Promise<boolean>;
   renewSimulatorLock(matchId: string, instanceId: string, leaseUntil: Date): Promise<boolean>;
   releaseSimulatorLock(matchId: string, instanceId: string): Promise<boolean>;
-  persistDelivery(input: PersistDeliveryInput): Promise<unknown>;
+  persistDelivery(input: PersistDeliveryInput): Promise<PersistedDelivery>;
 }
 
 export interface DemoSimulatorOptions {
@@ -32,6 +33,7 @@ export interface DemoSimulatorOptions {
   instanceId?: string;
   now?: () => Date;
   logger?: Pick<Console, "error">;
+  onDelivery?: (delivery: PersistedDelivery) => void | Promise<void>;
 }
 
 const DEMO_MATCH_ID = "demo";
@@ -44,6 +46,7 @@ export class DemoSimulator {
   private readonly instanceId: string;
   private readonly now: () => Date;
   private readonly logger: Pick<Console, "error">;
+  private readonly onDelivery?: (delivery: PersistedDelivery) => void | Promise<void>;
   private intervalId: NodeJS.Timeout | null = null;
   private running = false;
   private lockAcquired = false;
@@ -56,6 +59,7 @@ export class DemoSimulator {
     this.instanceId = options.instanceId ?? randomUUID();
     this.now = options.now ?? (() => new Date());
     this.logger = options.logger ?? console;
+    this.onDelivery = options.onDelivery;
   }
 
   start(): boolean {
@@ -138,13 +142,14 @@ export class DemoSimulator {
         ...result.delivery
       };
 
-      await this.repository.persistDelivery({
+      const persistedDelivery = await this.repository.persistDelivery({
         matchId: DEMO_MATCH_ID,
         instanceId: this.instanceId,
         leaseUntil: this.nextLeaseUntil(),
         state: result.nextState,
         delivery
       });
+      await this.onDelivery?.(persistedDelivery);
     } catch (error) {
       if (error instanceof SimulatorLockLostError) {
         this.lockAcquired = false;

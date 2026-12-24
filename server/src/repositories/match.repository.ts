@@ -34,6 +34,8 @@ export interface PersistDeliveryInput {
   delivery: DeliveryRecord;
 }
 
+export type PersistedDelivery = DeliveryRecord & { id: string };
+
 export class SimulatorLockLostError extends Error {
   constructor() {
     super("Simulator lock was lost");

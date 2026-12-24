@@ -5,7 +5,18 @@ import { useLiveMatch } from "../hooks/useLiveMatch";
 
 export default function HomePage() {
   const { user, logout } = useAuth();
-  const { matchResponse, balls, loading, error, refresh } = useLiveMatch();
+  const { matchResponse, balls, loading, error, status, refresh } = useLiveMatch();
+  const statusLabel = status === "connected"
+    ? "Live"
+    : status === "auth-required"
+      ? "Sign in required"
+      : status === "recovering"
+        ? "Recovering"
+        : status === "reconnecting"
+          ? "Reconnecting"
+          : status === "error"
+            ? "Connection error"
+            : "Connecting";
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-5 py-8">
@@ -14,11 +25,16 @@ export default function HomePage() {
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-teal-400">Krikbuzz Live</p>
           <h1 className="mt-1 text-xl font-bold">Match Centre</h1>
         </div>
-        {user && (
-          <button onClick={logout} className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5">
-            Sign out
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          <span aria-live="polite" className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
+            {statusLabel}
+          </span>
+          {user && (
+            <button onClick={logout} className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5">
+              Sign out
+            </button>
+          )}
+        </div>
       </header>
       {loading && !matchResponse && (
         <section aria-live="polite" className="mt-5 rounded-3xl border border-white/10 bg-slate-950/60 p-8 text-slate-400">

@@ -9,7 +9,8 @@ A full-stack, real-time cricket match centre built with React, Vite, Express, Po
 - Accurate cricket scoring and innings progression
 - Live scoreboard calculated from persisted deliveries
 - Background simulator that runs without frontend connections
-- Real-time ball-by-ball delivery (planned milestone)
+- Authenticated native WebSocket ball-by-ball delivery
+- Replay-to-live synchronization and automatic reconnection
 - Predictions and leaderboard (planned milestone)
 - Fan chat and Ask the Match (planned milestone)
 - Gemini-powered commentary and moderation (planned milestone)
@@ -78,6 +79,30 @@ npm run dev
 - Demo match: http://localhost:5173
 
 The backend starts the `demo` simulator automatically. It writes a delivery every 2.5 seconds to Neon PostgreSQL, independent of frontend or WebSocket connections.
+
+## WebSocket protocol
+
+Connect to:
+
+```text
+/ws?matchId=<id>&since=<seq>&token=<jwt>
+```
+
+The JWT is the token returned by `POST /api/auth/login` or `POST /api/auth/signup`. The server verifies it using the existing `JWT_SECRET`, validates the match, and subscribes the socket to that match.
+
+The server first replays every persisted delivery with `seq > since`, ordered by increasing sequence. It then streams newly persisted deliveries. Each message has the exact shape:
+
+```json
+{
+  "type": "ball",
+  "seq": 124,
+  "ball": {}
+}
+```
+
+The `ball` object contains the complete delivery record. Clients should keep the last received sequence and reconnect with `since=<lastSequence>`. The frontend deduplicates messages, handles sequence gaps through REST recovery, and reconnects with exponential backoff.
+
+Replay-to-live synchronization uses a per-match server queue. A connection acquires the match queue, queries persisted deliveries, sends replay messages, and registers the client before releasing the queue. Live broadcasts use the same queue. This ensures a delivery committed during replay is either included in the database query or delivered after replay; sequence deduplication prevents duplicates.
 
 ## Match API
 
@@ -169,7 +194,9 @@ npm run test --workspace=client
 npm run build
 ```
 
-The backend suite covers authentication, match-engine scoring, wickets, extras, over completion, innings progression, run rate, API ordering, and simulator duplicate prevention. The frontend suite covers delivery formatting.
+The backend suite covers authentication, match-engine scoring, wickets, extras, over completion, innings progression, run rate, API ordering, simulator duplicate prevention, WebSocket authentication, invalid matches, replay ordering, replay-to-live races, reconnection, duplicate prevention, and 50 simultaneous clients. The frontend suite covers delivery formatting.
+
+The 50-client test records a maximum delivery latency measurement for 20 sequential deliveries. The actual result depends on the machine and network.
 
 ## Environment variables
 
@@ -179,7 +206,7 @@ See `.env.example`. Never commit real credentials.
 
 - Day 1 foundation and authentication: implemented
 - Live match engine and persistent demo simulator: implemented
-- WebSockets: pending
+- Native WebSockets, replay, reconnection, and frontend live updates: implemented
 - Predictions: pending
 - Chat and AI: pending
 - UI polish and deployment: pending
