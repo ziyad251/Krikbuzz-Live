@@ -7,6 +7,7 @@ import { matchRepository } from "./repositories/match.repository";
 import { deliveryEvents } from "./websocket/delivery.events";
 import { createWebSocketServer } from "./websocket/websocket.server";
 import { predictionScoringService } from "./services/prediction.scoring.service";
+import { predictionEvents } from "./websocket/prediction.events";
 
 const app = createApp();
 const server = http.createServer(app);
@@ -15,6 +16,7 @@ const webSocketHub = createWebSocketServer(server, {
 });
 
 deliveryEvents.subscribe((delivery) => webSocketHub.publish(delivery));
+predictionEvents.subscribe((event) => webSocketHub.publishEvent(event));
 
 server.listen(env.port, () => {
   console.log(`Krikbuzz Live API listening on port ${env.port}`);

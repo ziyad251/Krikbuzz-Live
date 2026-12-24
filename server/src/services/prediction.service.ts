@@ -2,6 +2,8 @@ import { PredictionBucket, UserRole } from "@prisma/client";
 import { matchRepository } from "../repositories/match.repository";
 import { predictionRepository } from "../repositories/prediction.repository";
 import { parseMatchState } from "./match.state";
+import { predictionEvents } from "../websocket/prediction.events";
+import { PersistedDelivery } from "../repositories/match.repository";
 
 export class PredictionError extends Error {
   constructor(
@@ -79,7 +81,7 @@ export const predictionService = {
     }
 
     try {
-      return await predictionRepository.createPrediction({
+      const prediction = await predictionRepository.createPrediction({
         userId,
         matchId,
         inningsId: state.inningsId,
@@ -87,6 +89,18 @@ export const predictionService = {
         over,
         predictedBucket: bucketToPrisma(bucket)
       });
+      await predictionEvents.publish({
+        type: "prediction_submitted",
+        matchId,
+        userId,
+        prediction: {
+          innings,
+          over,
+          bucket,
+          status: prediction.status
+        }
+      });
+      return prediction;
     } catch (error) {
       if (isDuplicate(error)) {
         throw new PredictionError(409, "A prediction already exists for this over");
@@ -121,5 +135,18 @@ export const predictionService = {
     });
 
     return { leaderboard };
+  },
+
+  async onDeliveryPersisted(delivery: PersistedDelivery) {
+    if (delivery.ballNumber !== 1) {
+      return;
+    }
+
+    await predictionEvents.publish({
+      type: "prediction_locked",
+      matchId: delivery.matchId,
+      innings: delivery.innings,
+      over: delivery.overNumber
+    });
   }
 };

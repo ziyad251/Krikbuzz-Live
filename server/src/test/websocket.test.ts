@@ -21,8 +21,15 @@ interface TestServer {
   token: string;
 }
 
+interface TestMessage {
+  type: string;
+  seq?: number;
+  ball?: PersistedDelivery;
+  [key: string]: unknown;
+}
+
 const servers: TestServer[] = [];
-const messageHistory = new WeakMap<WebSocket, Array<{ type: string; seq: number; ball: PersistedDelivery }>>();
+const messageHistory = new WeakMap<WebSocket, TestMessage[]>();
 
 function delivery(seq: number): PersistedDelivery {
   return {
@@ -80,8 +87,20 @@ async function createTestServer(
   return testServer;
 }
 
-function connect(testServer: TestServer, options?: { token?: string; matchId?: string; since?: number }) {
-  const token = options?.token ?? testServer.token;
+function connect(testServer: TestServer, options?: {
+  token?: string;
+  matchId?: string;
+  since?: number;
+  userId?: string;
+}) {
+  const token = options?.token ?? (
+    options?.userId
+      ? jwt.sign(
+          { sub: options.userId, role: "fan" },
+          "test-only-secret-with-sufficient-length"
+        )
+      : testServer.token
+  );
   const matchId = options?.matchId ?? "demo";
   const since = options?.since ?? 0;
   const url = `${testServer.url}?matchId=${matchId}&since=${since}&token=${encodeURIComponent(token)}`;
@@ -123,6 +142,24 @@ function waitForMessages(socket: WebSocket, count: number): Promise<Array<{ type
 
     socket.on("message", (raw) => {
       const message = JSON.parse(raw.toString());
+      if (history.length >= count) {
+        clearTimeout(timeout);
+        resolve(history.slice(0, count));
+      }
+    });
+  });
+}
+
+function waitForAnyMessages(socket: WebSocket, count: number): Promise<TestMessage[]> {
+  return new Promise((resolve, reject) => {
+    const history = messageHistory.get(socket) ?? [];
+    if (history.length >= count) {
+      resolve(history.slice(0, count));
+      return;
+    }
+
+    const timeout = setTimeout(() => reject(new Error(`Timed out after ${history.length}/${count} messages`)), 2_000);
+    socket.on("message", () => {
       if (history.length >= count) {
         clearTimeout(timeout);
         resolve(history.slice(0, count));
@@ -210,6 +247,64 @@ describe("native WebSocket server", () => {
     const secondMessages = await waitForMessages(second, 1);
     expect(secondMessages.map((message) => message.seq)).toEqual([3]);
     await closeSocket(second);
+  });
+
+  it("broadcasts prediction events to the correct users", async () => {
+    const testServer = await createTestServer(async () => []);
+    const fanOne = await connect(testServer, { userId: "fan-1" });
+    const fanTwo = await connect(testServer, { userId: "fan-2" });
+    const fanOneMessagesPromise = waitForAnyMessages(fanOne, 4);
+    const fanTwoMessagesPromise = waitForAnyMessages(fanTwo, 2);
+
+    await testServer.hub.publishEvent({
+      type: "prediction_submitted",
+      matchId: "demo",
+      userId: "fan-1",
+      prediction: {
+        innings: 1,
+        over: 1,
+        bucket: "0-5",
+        status: "PENDING"
+      }
+    });
+    await testServer.hub.publishEvent({
+      type: "prediction_locked",
+      matchId: "demo",
+      innings: 1,
+      over: 1
+    });
+    await testServer.hub.publishEvent({
+      type: "prediction_result",
+      matchId: "demo",
+      userId: "fan-1",
+      innings: 1,
+      over: 1,
+      actualBucket: "6-10",
+      points: 3
+    });
+    await testServer.hub.publishEvent({
+      type: "leaderboard_updated",
+      matchId: "demo",
+      leaderboard: [
+        { rank: 1, user: { id: "fan-1", name: "Fan One" }, points: 3 }
+      ]
+    });
+
+    const fanOneMessages = await fanOneMessagesPromise;
+    const fanTwoMessages = await fanTwoMessagesPromise;
+    expect(fanOneMessages.map((message) => message.type)).toEqual([
+      "prediction_submitted",
+      "prediction_locked",
+      "prediction_result",
+      "leaderboard_updated"
+    ]);
+    expect(fanTwoMessages.map((message) => message.type)).toEqual([
+      "prediction_locked",
+      "leaderboard_updated"
+    ]);
+
+    await closeSocket(fanOne);
+    await closeSocket(fanTwo);
   });
 
   it("broadcasts ordered deliveries to 50 simultaneous clients below one second", async () => {

@@ -3,7 +3,8 @@ import { URL } from "node:url";
 import { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { PersistedDelivery } from "../repositories/match.repository";
-import { verifyJwt } from "../utils/auth";
+import { JwtIdentity, verifyJwt } from "../utils/auth";
+import { PredictionEvent } from "./prediction.events";
 
 export interface WebSocketMatch {
   id: string;
@@ -17,11 +18,12 @@ export interface WebSocketRepository {
 interface ClientState {
   matchId: string;
   lastSentSeq: number;
+  userId: string;
 }
 
 export interface WebSocketHubOptions {
   repository: WebSocketRepository;
-  verifyToken?: (token: string) => unknown;
+  verifyToken?: (token: string) => JwtIdentity;
 }
 
 function rejectUpgrade(socket: Duplex | null, status: number, message: string) {
@@ -45,7 +47,7 @@ function ballMessage(delivery: PersistedDelivery) {
 export class WebSocketHub {
   private readonly server: http.Server;
   private readonly repository: WebSocketRepository;
-  private readonly verifyToken: (token: string) => unknown;
+  private readonly verifyToken: (token: string) => JwtIdentity;
   private readonly webSocketServer: WebSocketServer;
   private readonly clients = new Map<WebSocket, ClientState>();
   private readonly matchQueues = new Map<string, Promise<void>>();
@@ -96,6 +98,27 @@ export class WebSocketHub {
           this.sendToSubscribers(delivery.matchId, nextDelivery);
           this.lastBroadcastSeq.set(delivery.matchId, nextSeq);
           nextSeq += 1;
+        }
+      }
+    });
+  }
+
+  async publishEvent(event: PredictionEvent): Promise<void> {
+    await this.enqueue(event.matchId, async () => {
+      for (const [socket, state] of this.clients.entries()) {
+        if (
+          state.matchId !== event.matchId
+          || ("userId" in event && event.userId !== state.userId)
+          || socket.readyState !== WebSocket.OPEN
+        ) {
+          continue;
+        }
+
+        try {
+          socket.send(JSON.stringify(event));
+        } catch {
+          this.clients.delete(socket);
+          socket.close();
         }
       }
     });
@@ -153,8 +176,9 @@ export class WebSocketHub {
       return;
     }
 
+    let identity: JwtIdentity;
     try {
-      this.verifyToken(token);
+      identity = this.verifyToken(token);
     } catch {
       rejectUpgrade(socket, 401, "Unauthorized");
       return;
@@ -173,11 +197,16 @@ export class WebSocketHub {
 
     this.webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
       this.webSocketServer.emit("connection", webSocket, request);
-      void this.synchronizeClient(webSocket, matchId, since);
+      void this.synchronizeClient(webSocket, matchId, since, identity.userId);
     });
   }
 
-  private async synchronizeClient(socket: WebSocket, matchId: string, since: number) {
+  private async synchronizeClient(
+    socket: WebSocket,
+    matchId: string,
+    since: number,
+    userId: string
+  ) {
     socket.on("close", () => this.clients.delete(socket));
     socket.on("error", () => {
       this.clients.delete(socket);
@@ -198,7 +227,7 @@ export class WebSocketHub {
           lastSentSeq = delivery.seq;
         }
 
-        this.clients.set(socket, { matchId, lastSentSeq });
+        this.clients.set(socket, { matchId, lastSentSeq, userId });
         if (ordered.length > 0) {
           this.lastBroadcastSeq.set(matchId, Math.max(
             this.lastBroadcastSeq.get(matchId) ?? 0,
