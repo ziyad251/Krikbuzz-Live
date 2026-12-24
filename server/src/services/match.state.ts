@@ -38,5 +38,8 @@ export function parseMatchState(value: Prisma.JsonValue): MatchState {
     throw new Error("Stored match state is incomplete");
   }
 
-  return state as unknown as MatchState;
+  return {
+    ...(state as unknown as MatchState),
+    overStarted: state.overStarted === true
+  };
 }

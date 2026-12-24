@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authRouter } from "./auth.routes";
 import { matchRouter } from "./match.routes";
+import { predictionRouter } from "./prediction.routes";
 
 export const apiRouter = Router();
 
@@ -10,3 +11,4 @@ apiRouter.get("/health", (_req, res) => {
 
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/matches", matchRouter);
+apiRouter.use("/matches", predictionRouter);

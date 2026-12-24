@@ -62,7 +62,8 @@ function toJsonValue(state: MatchState): Prisma.InputJsonValue {
     nextBatterNumber: state.nextBatterNumber,
     nextBowlerNumber: state.nextBowlerNumber,
     maxOvers: state.maxOvers,
-    maxWickets: state.maxWickets
+    maxWickets: state.maxWickets,
+    overStarted: state.overStarted
   };
 }
 

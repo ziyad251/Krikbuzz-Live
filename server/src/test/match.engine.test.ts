@@ -109,6 +109,7 @@ describe("cricket match engine", () => {
 
     expect(wide.delivery.isLegal).toBe(false);
     expect(wide.nextState.currentBall).toBe(0);
+    expect(wide.nextState.overStarted).toBe(true);
     expect(wide.nextState.striker).toBe("Batter 1");
     expect(noBall.delivery.isLegal).toBe(false);
     expect(noBall.nextState.inningsLegalBalls).toBe(0);
@@ -156,6 +157,7 @@ describe("cricket match engine", () => {
 
     expect(state.currentOver).toBe(1);
     expect(state.currentBall).toBe(0);
+    expect(state.overStarted).toBe(false);
     expect(state.striker).toBe("Batter 2");
     expect(state.nonStriker).toBe("Batter 1");
     expect(state.bowler).toBe("Bowler 2");

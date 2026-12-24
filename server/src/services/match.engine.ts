@@ -22,6 +22,7 @@ export interface MatchState {
   nextBowlerNumber: number;
   maxOvers: number;
   maxWickets: number;
+  overStarted: boolean;
 }
 
 export interface DeliveryInput {
@@ -149,7 +150,8 @@ export function createInitialMatchState(
     nextBatterNumber: 3,
     nextBowlerNumber: 2,
     maxOvers,
-    maxWickets: 10
+    maxWickets: 10,
+    overStarted: false
   };
 }
 
@@ -202,6 +204,7 @@ export function applyDelivery(
   let currentOver = state.currentOver;
   let bowler = state.bowler;
   let nextBowlerNumber = state.nextBowlerNumber;
+  let overStarted = true;
 
   if (isLegal) {
     currentBall += 1;
@@ -213,6 +216,7 @@ export function applyDelivery(
     [striker, nonStriker] = [nonStriker, striker];
     bowler = `Bowler ${nextBowlerNumber}`;
     nextBowlerNumber = nextBowlerNumber === 1 ? 2 : 1;
+    overStarted = false;
   }
 
   const inningsEnded =
@@ -232,7 +236,8 @@ export function applyDelivery(
         nonStriker,
         bowler,
         nextBatterNumber,
-        nextBowlerNumber
+        nextBowlerNumber,
+        overStarted
       };
 
   const dismissedBatter = input.wicket
