@@ -13,6 +13,28 @@ enum UserRole {
   admin
 }
 
+enum MatchStatus {
+  LIVE
+  COMPLETED
+}
+
+enum DeliveryType {
+  NORMAL
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+}
+
+enum WicketKind {
+  BOWLED
+  CAUGHT
+  LBW
+  RUN_OUT
+  STUMPED
+  HIT_WICKET
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -24,4 +46,54 @@ model User {
 
   @@index([email])
   @@map("users")
+}
+
+model Match {
+  id                    String        @id
+  name                  String
+  status                MatchStatus   @default(LIVE)
+  currentInnings        Int           @default(1)
+  battingTeam           String
+  bowlingTeam           String
+  maxOvers              Int           @default(2)
+  state                 Json
+  lastSequence          Int           @default(0)
+  simulatorInstanceId   String?
+  simulatorLeaseExpiresAt DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  deliveries            Delivery[]
+
+  @@map("matches")
+}
+
+model Delivery {
+  id             String       @id @default(uuid())
+  matchId        String
+  seq            Int
+  innings        Int
+  inningsId      String
+  overNumber     Int
+  ballNumber     Int
+  deliveryType   DeliveryType
+  runsOffBat     Int          @default(0)
+  wideRuns       Int          @default(0)
+  noBallRuns     Int          @default(0)
+  byeRuns        Int          @default(0)
+  legByeRuns     Int          @default(0)
+  extraRuns      Int          @default(0)
+  totalRuns      Int
+  isLegal        Boolean
+  wicket         Boolean      @default(false)
+  wicketKind     WicketKind?
+  dismissedBatter String?
+  batter         String
+  bowler         String
+  timestamp      DateTime     @default(now())
+  match          Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, seq])
+  @@index([matchId, seq])
+  @@index([matchId, inningsId, seq])
+  @@map("deliveries")
 }

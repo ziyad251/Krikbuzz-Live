@@ -1,7 +1,11 @@
 import { useAuth } from "../context/AuthContext";
+import BallFeed from "../components/BallFeed";
+import Scorecard from "../components/Scorecard";
+import { useLiveMatch } from "../hooks/useLiveMatch";
 
 export default function HomePage() {
   const { user, logout } = useAuth();
+  const { matchResponse, balls, loading, error, refresh } = useLiveMatch();
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-5 py-8">
@@ -16,13 +20,27 @@ export default function HomePage() {
           </button>
         )}
       </header>
-      <section className="mt-5 rounded-3xl border border-white/10 bg-slate-950/50 p-8">
-        <p className="text-sm text-teal-400">Day 1 foundation</p>
-        <h2 className="mt-2 text-2xl font-bold">Live match engine coming next</h2>
-        <p className="mt-3 max-w-xl text-slate-400">
-          Authentication is working. The continuously-live demo match, scoreboard, and real-time delivery feed will be implemented in the next milestone.
-        </p>
-      </section>
+      {loading && !matchResponse && (
+        <section aria-live="polite" className="mt-5 rounded-3xl border border-white/10 bg-slate-950/60 p-8 text-slate-400">
+          Loading live match…
+        </section>
+      )}
+
+      {error && (
+        <section role="alert" className="mt-5 flex items-center justify-between rounded-2xl border border-red-400/20 bg-red-500/10 p-4 text-sm text-red-200">
+          <span>{error}</span>
+          <button onClick={() => void refresh()} className="ml-4 rounded-lg border border-red-300/30 px-3 py-1.5 font-semibold">
+            Retry
+          </button>
+        </section>
+      )}
+
+      {matchResponse && (
+        <div className="mt-5 space-y-5">
+          <Scorecard response={matchResponse} />
+          <BallFeed balls={balls} />
+        </div>
+      )}
     </main>
   );
 }

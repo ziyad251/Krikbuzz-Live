@@ -5,7 +5,10 @@ A full-stack, real-time cricket match centre built with React, Vite, Express, Po
 ## Features
 
 - Secure fan/admin authentication
-- Live match simulator and scoreboard (planned milestone)
+- Live demo match with persistent ball history
+- Accurate cricket scoring and innings progression
+- Live scoreboard calculated from persisted deliveries
+- Background simulator that runs without frontend connections
 - Real-time ball-by-ball delivery (planned milestone)
 - Predictions and leaderboard (planned milestone)
 - Fan chat and Ask the Match (planned milestone)
@@ -72,22 +75,101 @@ npm run dev
 - Frontend: http://localhost:5173
 - Backend: http://localhost:4000
 - Health: http://localhost:4000/api/health
+- Demo match: http://localhost:5173
 
-## Day 1 API
+The backend starts the `demo` simulator automatically. It writes a delivery every 2.5 seconds to Neon PostgreSQL, independent of frontend or WebSocket connections.
 
+## Match API
+
+- `GET /api/matches`
+- `GET /api/matches/:id`
+- `GET /api/matches/:id/balls?since=<seq>`
 - `GET /api/health`
+
+`GET /api/matches` returns `{ "matches": [...] }`.
+
+`GET /api/matches/:id` returns the match metadata and a scoreboard calculated from the current innings delivery history:
+
+```json
+{
+  "match": {
+    "id": "demo",
+    "name": "Krikbuzz Live Demo",
+    "status": "LIVE",
+    "currentInnings": 1,
+    "battingTeam": "India",
+    "bowlingTeam": "Australia",
+    "maxOvers": 2
+  },
+  "scoreboard": {
+    "totalRuns": 12,
+    "wickets": 1,
+    "overs": 1.2,
+    "oversDisplay": "1.2",
+    "legalBalls": 8,
+    "runRate": 9,
+    "currentInnings": 1,
+    "battingTeam": "India",
+    "bowlingTeam": "Australia"
+  }
+}
+```
+
+`GET /api/matches/:id/balls?since=<seq>` returns:
+
+```json
+{
+  "balls": []
+}
+```
+
+The `since` value is a non-negative integer. Returned deliveries are ordered by increasing `seq`, and only deliveries after `since` are included.
+
+## Authentication API
+
 - `POST /api/auth/signup`
 - `POST /api/auth/login`
 
 Both auth endpoints return `{ token, user: { id, name, email, role } }`.
 
+## Scoring rules
+
+- Runs off the bat support 0, 1, 2, 3, 4 and 6.
+- Wide and no-ball deliveries do not count as legal balls.
+- Byes and leg-byes count as legal deliveries.
+- Odd runs off the bat, byes or leg-byes rotate strike.
+- Strike rotates at the end of every six legal balls.
+- Wickets replace the dismissed batter and update innings wickets.
+- An innings ends after 10 wickets or the configured maximum overs.
+- The demo match alternates between two innings and loops back to innings one.
+- Overs use legal deliveries only.
+- Run rate is `total runs / (legal balls / 6)`.
+
+## Database and simulator lifecycle
+
+Neon PostgreSQL remains the sole persistent database. Prisma runtime queries use the pooled `DATABASE_URL`; migrations use `DIRECT_URL`.
+
+The `demo` match is created by the backend when it starts. The simulator:
+
+- acquires a database-backed lease before generating deliveries;
+- persists the match state and delivery in one Prisma transaction;
+- uses `lastSequence + 1` and a unique `(matchId, seq)` constraint;
+- renews its lease every tick;
+- retries if Neon is temporarily unavailable;
+- releases its lease during graceful shutdown;
+- safely resumes from persisted state and sequence after a process restart.
+
+Do not run migrations against placeholder URLs. Set real Neon credentials before `prisma:migrate:deploy`.
+
 ## Tests
 
 ```bash
 npm test
-npm run test:client
+npm run test --workspace=client
 npm run build
 ```
+
+The backend suite covers authentication, match-engine scoring, wickets, extras, over completion, innings progression, run rate, API ordering, and simulator duplicate prevention. The frontend suite covers delivery formatting.
 
 ## Environment variables
 
@@ -96,7 +178,7 @@ See `.env.example`. Never commit real credentials.
 ## Feature completion status
 
 - Day 1 foundation and authentication: implemented
-- Live match engine: pending
+- Live match engine and persistent demo simulator: implemented
 - WebSockets: pending
 - Predictions: pending
 - Chat and AI: pending

@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from "vitest";
+import { DeliveryType } from "@prisma/client";
+import { DemoSimulator, SimulatorRepository } from "../simulator/demo.simulator";
+import { createInitialMatchState } from "../services/match.engine";
+
+function createRepository() {
+  return {
+    ensureDemoMatch: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue({
+      lastSequence: 0,
+      state: createInitialMatchState("India", "Australia", 2, "innings-1")
+    }),
+    acquireSimulatorLock: vi.fn().mockResolvedValue(true),
+    renewSimulatorLock: vi.fn().mockResolvedValue(true),
+    releaseSimulatorLock: vi.fn().mockResolvedValue(true),
+    persistDelivery: vi.fn().mockResolvedValue(undefined)
+  } satisfies SimulatorRepository;
+}
+
+describe("demo simulator", () => {
+  it("prevents duplicate simulator instances in the same process", async () => {
+    const repository = createRepository();
+    const simulator = new DemoSimulator({
+      repository,
+      generator: () => ({
+        deliveryType: DeliveryType.NORMAL,
+        runsOffBat: 1,
+        wideRuns: 0,
+        noBallRuns: 0,
+        byeRuns: 0,
+        legByeRuns: 0
+      }),
+      intervalMs: 60_000,
+      instanceId: "test-instance"
+    });
+
+    expect(simulator.start()).toBe(true);
+    expect(simulator.start()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(repository.acquireSimulatorLock).toHaveBeenCalledTimes(1);
+
+    await simulator.stop();
+    expect(repository.releaseSimulatorLock).toHaveBeenCalledTimes(1);
+  });
+
+  it("persists a generated delivery with an increasing sequence", async () => {
+    const repository = createRepository();
+    const simulator = new DemoSimulator({
+      repository,
+      generator: () => ({
+        deliveryType: DeliveryType.NORMAL,
+        runsOffBat: 1,
+        wideRuns: 0,
+        noBallRuns: 0,
+        byeRuns: 0,
+        legByeRuns: 0
+      }),
+      intervalMs: 60_000,
+      instanceId: "test-instance"
+    });
+
+    simulator.start();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(repository.persistDelivery).toHaveBeenCalledTimes(1);
+    const input = repository.persistDelivery.mock.calls[0][0];
+    expect(input.delivery.seq).toBe(1);
+    expect(input.delivery.totalRuns).toBe(1);
+
+    await simulator.stop();
+  });
+});

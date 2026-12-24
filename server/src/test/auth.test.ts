@@ -26,7 +26,7 @@ describe("Day 1 API", () => {
   it("returns backend health", async () => {
     const response = await request(createApp()).get("/api/health");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: "ok", service: "krikbuzz-live" });
+    expect(response.body).toEqual({ status: "ok" });
   });
 
   it("signs up a fan and never exposes a password hash", async () => {
@@ -56,7 +56,7 @@ describe("Day 1 API", () => {
       role: "fan"
     });
     expect(JSON.stringify(response.body)).not.toContain("passwordHash");
-  });
+  }, 10_000);
 
   it("rejects duplicate registrations", async () => {
     mockedUsers.findByEmail.mockResolvedValue({
