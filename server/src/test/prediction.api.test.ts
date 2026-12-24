@@ -147,6 +147,17 @@ describe("prediction API", () => {
     expect(completed.status).toBe(409);
   });
 
+  it("rejects an incorrect upcoming over", async () => {
+    mockedMatchRepository.findById.mockResolvedValue(matchRecord());
+
+    const response = await request(createApp())
+      .post("/api/matches/demo/predictions")
+      .set("Authorization", `Bearer ${token()}`)
+      .send({ innings: 1, over: 2, bucket: "0-5" });
+
+    expect(response.status).toBe(409);
+  });
+
   it("handles concurrent submissions with one winner", async () => {
     mockedMatchRepository.findById.mockResolvedValue(matchRecord());
     mockedPredictionRepository.createPrediction
