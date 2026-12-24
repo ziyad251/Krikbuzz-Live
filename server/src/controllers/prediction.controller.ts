@@ -47,3 +47,19 @@ export async function getUserPredictions(req: AuthenticatedRequest, res: Respons
     });
   }
 }
+
+export async function getLeaderboard(req: Request, res: Response) {
+  const id = req.params.id;
+  if (typeof id !== "string") {
+    return res.status(400).json({ error: "Invalid match id" });
+  }
+
+  try {
+    const result = await predictionService.getLeaderboard(id);
+    return res.json(result);
+  } catch (error) {
+    return res.status(errorStatus(error)).json({
+      error: error instanceof Error ? error.message : "Failed to load leaderboard"
+    });
+  }
+}

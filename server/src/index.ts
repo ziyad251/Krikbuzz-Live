@@ -6,6 +6,7 @@ import { demoSimulator } from "./simulator";
 import { matchRepository } from "./repositories/match.repository";
 import { deliveryEvents } from "./websocket/delivery.events";
 import { createWebSocketServer } from "./websocket/websocket.server";
+import { predictionScoringService } from "./services/prediction.scoring.service";
 
 const app = createApp();
 const server = http.createServer(app);
@@ -18,6 +19,7 @@ deliveryEvents.subscribe((delivery) => webSocketHub.publish(delivery));
 server.listen(env.port, () => {
   console.log(`Krikbuzz Live API listening on port ${env.port}`);
   demoSimulator.start();
+  void predictionScoringService.scoreCompletedOvers("demo");
 });
 
 async function shutdown() {

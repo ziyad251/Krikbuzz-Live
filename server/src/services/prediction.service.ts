@@ -101,5 +101,25 @@ export const predictionService = {
       throw new PredictionError(404, "Match was not found");
     }
     return predictionRepository.getUserPredictions(userId, matchId);
+  },
+
+  async getLeaderboard(matchId: string) {
+    const match = await matchRepository.findById(matchId);
+    if (!match) {
+      throw new PredictionError(404, "Match was not found");
+    }
+
+    const entries = await predictionRepository.getLeaderboard(matchId);
+    let currentRank = 0;
+    let previousPoints: number | null = null;
+    const leaderboard = entries.map((entry, index) => {
+      if (previousPoints !== entry.points) {
+        currentRank = index + 1;
+        previousPoints = entry.points;
+      }
+      return { rank: currentRank, user: entry.user, points: entry.points };
+    });
+
+    return { leaderboard };
   }
 };

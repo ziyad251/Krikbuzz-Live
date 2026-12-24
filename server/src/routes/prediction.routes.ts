@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  getLeaderboard,
   getUserPredictions,
   submitPrediction
 } from "../controllers/prediction.controller";
@@ -19,3 +20,5 @@ predictionRouter.get(
   authenticate,
   getUserPredictions
 );
+
+predictionRouter.get("/:id/leaderboard", getLeaderboard);

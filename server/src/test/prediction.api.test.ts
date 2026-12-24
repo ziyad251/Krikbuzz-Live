@@ -11,7 +11,8 @@ vi.mock("../repositories/match.repository", () => ({
 vi.mock("../repositories/prediction.repository", () => ({
   predictionRepository: {
     createPrediction: vi.fn(),
-    getUserPredictions: vi.fn()
+    getUserPredictions: vi.fn(),
+    getLeaderboard: vi.fn()
   }
 }));
 
@@ -176,5 +177,20 @@ describe("prediction API", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.predictions).toHaveLength(1);
+  });
+
+  it("returns ranked leaderboard entries", async () => {
+    mockedMatchRepository.findById.mockResolvedValue(matchRecord());
+    mockedPredictionRepository.getLeaderboard.mockResolvedValue([
+      { user: { id: "fan-1", name: "Fan One" }, points: 20 },
+      { user: { id: "fan-2", name: "Fan Two" }, points: 20 },
+      { user: { id: "fan-3", name: "Fan Three" }, points: 10 }
+    ]);
+
+    const response = await request(createApp()).get("/api/matches/demo/leaderboard");
+
+    expect(response.status).toBe(200);
+    expect(response.body.leaderboard.map((entry: { rank: number }) => entry.rank))
+      .toEqual([1, 1, 3]);
   });
 });
