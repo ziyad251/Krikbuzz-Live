@@ -46,6 +46,12 @@ enum PredictionStatus {
   SCORED
 }
 
+enum CommentaryStatus {
+  PENDING
+  READY
+  FAILED
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -55,6 +61,7 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   predictions  Prediction[]
+  chatMessages ChatMessage[]
 
   @@index([email])
   @@map("users")
@@ -76,6 +83,7 @@ model Match {
   updatedAt             DateTime      @updatedAt
   deliveries            Delivery[]
   predictions           Prediction[]
+  chatMessages          ChatMessage[]
 
   @@map("matches")
 }
@@ -103,6 +111,9 @@ model Delivery {
   batter         String
   bowler         String
   timestamp      DateTime     @default(now())
+  commentary     String?
+  commentaryStatus CommentaryStatus @default(PENDING)
+  commentaryGeneratedAt DateTime?
   match          Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, seq])
@@ -131,4 +142,18 @@ model Prediction {
   @@index([matchId, inningsId, over, status])
   @@index([userId, matchId, status])
   @@map("predictions")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  matchId   String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([userId, createdAt])
+  @@map("chat_messages")
 }
