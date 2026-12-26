@@ -4,6 +4,17 @@
 
 The application is a modular monorepo with separate React and Express workspaces. PostgreSQL is the persistent source of truth. The backend owns authentication, authorization, business rules, match state, and AI operations.
 
+```mermaid
+flowchart LR
+  Browser[React/Vite] -->|REST/JWT| EC2[Express API]
+  Browser -->|WSS| EC2
+  EC2 -->|Prisma pooled| Neon[(Neon PostgreSQL)]
+  EC2 -->|Gemini REST| Gemini[Gemini API]
+  Simulator[Background simulator] --> Neon
+  Simulator --> EC2
+  EC2 -->|PM2/Nginx| Internet[HTTPS/WSS]
+```
+
 ## Frontend architecture
 
 The Vite React client is organized into pages, components, hooks, services, context, types, and utilities. Axios is used for REST calls and a native WebSocket client will handle live updates.
@@ -37,6 +48,10 @@ The `Prediction` model stores:
 - predicted bucket, actual bucket, points, status, creation time, and scoring time.
 
 The unique key `(userId, matchId, inningsId, over)` prevents duplicate fan predictions. `status` is `PENDING` or `SCORED`.
+
+`ChatMessage` stores approved fan text with match/user relations and timestamp indexes.
+
+`Delivery` also stores optional `commentary`, `commentaryStatus`, and `commentaryGeneratedAt`.
 
 ## Neon PostgreSQL
 
@@ -129,6 +144,24 @@ The existing WebSocket hub accepts additional event types:
 
 The WebSocket client registry stores `userId`. User-specific events are sent only to the matching user. Lock and leaderboard events contain no sensitive prediction details.
 
+## Fan chat moderation
+
+The chat service validates text length, checks a process-local sliding window of five messages per ten seconds per user, and calls Gemini moderation before database creation.
+
+Moderation returns structured JSON. Invalid output or provider failure fails closed with HTTP 503. Abusive messages return HTTP 422 and are never saved or broadcast. Approved messages are persisted and sent to all match fans through `chat_message`.
+
+## AI commentary
+
+The simulator broadcasts a committed delivery immediately. It then starts commentary generation without awaiting it.
+
+The commentary service passes only verified delivery fields to Gemini, persists `READY` commentary or `FAILED` status, and broadcasts `commentary_ready`. A provider failure cannot block the live ball feed.
+
+## Ask the Match grounding
+
+The facts service calculates totals, wickets, run rate, top scorer, boundaries, current batter/bowler, and previous-over statistics from persisted deliveries.
+
+The Ask service uses Gemini to classify a question and rephrase a verified backend answer. It validates that the response retains the required numbers/names. Provider failure or invalid rephrasing falls back to the deterministic verified answer. Unsupported questions are refused.
+
 ## WebSocket known limitations
 
 - The current server has process-local client registry and per-match queues. Redis Pub/Sub is not yet enabled, so horizontal EC2 instances do not share broadcasts.
@@ -143,6 +176,12 @@ The backend remains compatible with a single Ubuntu EC2 instance behind Nginx an
 The database-backed simulator lease prevents duplicate simulator instances on one process. Horizontal scaling will require one designated simulator instance or a distributed scheduler. Redis Pub/Sub can later broadcast persisted deliveries across backend instances.
 
 Native WebSockets now provide process-local fan-out. Redis Pub/Sub remains the next scaling step for horizontal fan-out across multiple EC2 instances.
+
+## Deployment architecture
+
+The production backend runs on Ubuntu EC2 under PM2. Nginx forwards HTTP and WebSocket upgrade headers and Certbot supplies TLS. The frontend deploys to Vercel with `VITE_API_URL` and `VITE_WS_URL`. Neon remains the sole database.
+
+The simulator is process-local to the PM2 backend and continues without browser connections. Horizontal scaling requires Redis Pub/Sub and a designated simulator scheduler.
 
 ## Planned real-time architecture
 

@@ -12,8 +12,9 @@ A full-stack, real-time cricket match centre built with React, Vite, Express, Po
 - Authenticated native WebSocket ball-by-ball delivery
 - Replay-to-live synchronization and automatic reconnection
 - Authenticated over predictions and live leaderboard
-- Fan chat and Ask the Match (planned milestone)
-- Gemini-powered commentary and moderation (planned milestone)
+- Persisted fan chat with Gemini abuse moderation
+- Asynchronous Gemini commentary for every delivery
+- Grounded Ask the Match answers
 
 ## Technology stack
 
@@ -67,6 +68,16 @@ npm run prisma:migrate:deploy --workspace=server
 
 Run migration deploys only after setting real Neon `DATABASE_URL` and `DIRECT_URL` values on the server. Prisma migrations use `DIRECT_URL`; application runtime queries use the Neon pooled `DATABASE_URL`. Neon credentials must remain in environment variables and must never be committed.
 
+## Safe test admin creation
+
+Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` in `.env`, then:
+
+```bash
+npm run admin:create --workspace=server
+```
+
+The script hashes the password with bcrypt and upserts an admin account. It never prints the password or stores it in source code.
+
 ## Running locally
 
 ```bash
@@ -114,6 +125,13 @@ Prediction WebSocket events use these shapes:
 ```
 
 `prediction_submitted` and `prediction_result` are user-specific. `prediction_locked` and `leaderboard_updated` are broadcast to all fans of the match.
+
+Chat and commentary events use:
+
+```json
+{ "type": "chat_message", "matchId": "demo", "message": { "id": "...", "matchId": "demo", "userId": "...", "text": "Great shot!", "createdAt": "...", "user": { "id": "...", "name": "..." } } }
+{ "type": "commentary_ready", "matchId": "demo", "seq": 124, "commentary": "A crisp four through cover." }
+```
 
 ## Match API
 
@@ -212,6 +230,19 @@ Scoring is exact bucket 10 points, adjacent bucket 3 points, and non-adjacent bu
 
 Both auth endpoints return `{ token, user: { id, name, email, role } }`.
 
+## Fan chat API
+
+- `POST /api/matches/:id/chat`
+- `GET /api/matches/:id/chat`
+
+Chat submission requires a fan JWT. The server validates text length, applies a five-message-per-ten-second limit, and uses Gemini moderation before saving or broadcasting. Blocked messages return HTTP 422; provider failures fail closed with HTTP 503.
+
+## Ask the Match API
+
+- `POST /api/matches/:id/ask`
+
+The backend calculates verified match facts from PostgreSQL, uses Gemini for question interpretation and natural-language rephrasing, and rejects any response that does not contain the verified numbers/names. Unsupported questions are refused.
+
 ## Scoring rules
 
 - Runs off the bat support 0, 1, 2, 3, 4 and 6.
@@ -255,9 +286,22 @@ The 50-client test records a maximum delivery latency measurement for 20 sequent
 
 The backend suite additionally covers prediction submission, fan/admin authorization, invalid buckets, duplicate/concurrent submissions, over locking, exact/adjacent/incorrect scoring, incomplete-over handling, duplicate scoring prevention, leaderboard ranking, and WebSocket prediction events.
 
+The suite also covers chat moderation, rate limiting, chat persistence/history, asynchronous commentary persistence/failure, match-fact calculations, grounded Ask the Match answers, and unsupported-question refusal.
+
 ## Environment variables
 
 See `.env.example`. Never commit real credentials.
+
+## AI usage log
+
+- Gemini moderation: classifies fan chat for abuse before persistence/broadcast.
+- Gemini commentary: generates one short line from verified delivery fields only.
+- Gemini Ask the Match: interprets supported questions and rephrases verified backend answers.
+- Provider failures: moderation fails closed; commentary records failure; Ask the Match returns verified deterministic facts.
+
+## Deployment
+
+See [docs/deployment.md](./docs/deployment.md). The repository includes a PM2 ecosystem file, Nginx WebSocket proxy template, and Vercel configuration. Actual public deployment requires real Neon, Gemini, AWS EC2, domain/TLS, and Vercel credentials.
 
 ## Feature completion status
 
@@ -265,5 +309,9 @@ See `.env.example`. Never commit real credentials.
 - Live match engine and persistent demo simulator: implemented
 - Native WebSockets, replay, reconnection, and frontend live updates: implemented
 - Predictions and live leaderboard: implemented
-- Chat and AI: pending
-- UI polish and deployment: pending
+- Fan chat and AI moderation: implemented
+- Asynchronous AI commentary: implemented
+- Grounded Ask the Match: implemented
+- Mobile frontend integration: implemented
+- Deployment templates: implemented
+- Public deployment: pending external credentials
