@@ -5,6 +5,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { PersistedDelivery } from "../repositories/match.repository";
 import { JwtIdentity, verifyJwt } from "../utils/auth";
 import { PredictionEvent } from "./prediction.events";
+import { ChatEvent } from "./chat.events";
 
 export interface WebSocketMatch {
   id: string;
@@ -103,7 +104,7 @@ export class WebSocketHub {
     });
   }
 
-  async publishEvent(event: PredictionEvent): Promise<void> {
+  async publishEvent(event: PredictionEvent | ChatEvent): Promise<void> {
     await this.enqueue(event.matchId, async () => {
       for (const [socket, state] of this.clients.entries()) {
         if (
