@@ -48,6 +48,9 @@ export interface Delivery {
   batter: string;
   bowler: string;
   timestamp: string;
+  commentary: string | null;
+  commentaryStatus: "PENDING" | "READY" | "FAILED";
+  commentaryGeneratedAt: string | null;
 }
 
 export interface MatchResponse {

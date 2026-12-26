@@ -33,6 +33,9 @@ export default function BallFeed({ balls }: BallFeedProps) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-200">{formatted.detail}</p>
+                  {ball.commentary && (
+                    <p className="mt-1 text-sm text-teal-200">{ball.commentary}</p>
+                  )}
                   <p className="mt-1 text-xs text-slate-500">
                     Over {ball.overNumber}.{ball.ballNumber} · Seq {ball.seq}
                   </p>

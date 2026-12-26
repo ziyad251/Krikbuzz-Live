@@ -77,6 +77,8 @@ export const chatService = {
       matchId,
       message: {
         id: message.id,
+        matchId,
+        userId,
         text: message.text,
         createdAt: message.createdAt.toISOString(),
         user: message.user

@@ -5,6 +5,7 @@ import type {
   LeaderboardEntry,
   PredictionEvent
 } from "../types/prediction";
+import type { ChatEvent } from "../types/chat";
 
 const DEMO_MATCH_ID = "demo";
 const MAX_RECONNECT_DELAY_MS = 15_000;
@@ -21,6 +22,13 @@ interface BallMessage {
   type: "ball";
   seq: number;
   ball: Delivery;
+}
+
+interface CommentaryEvent {
+  type: "commentary_ready";
+  matchId: string;
+  seq: number;
+  commentary: string;
 }
 
 function isBallMessage(value: unknown): value is BallMessage {
@@ -46,6 +54,23 @@ function isPredictionEvent(value: unknown): value is PredictionEvent {
     || event.type === "leaderboard_updated";
 }
 
+function isChatEvent(value: unknown): value is ChatEvent {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  return (value as { type?: string }).type === "chat_message";
+}
+
+function isCommentaryEvent(value: unknown): value is CommentaryEvent {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const event = value as Partial<CommentaryEvent>;
+  return event.type === "commentary_ready"
+    && Number.isInteger(event.seq)
+    && typeof event.commentary === "string";
+}
+
 function websocketBaseUrl() {
   const configured = import.meta.env.VITE_WS_URL as string | undefined;
   if (configured) {
@@ -64,6 +89,7 @@ export function useLiveMatch() {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [predictionEvent, setPredictionEvent] = useState<PredictionEvent | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
+  const [chatEvent, setChatEvent] = useState<ChatEvent | null>(null);
   const lastSequence = useRef(0);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<number | null>(null);
@@ -190,6 +216,23 @@ export function useLiveMatch() {
           }
           return;
         }
+        if (isChatEvent(message)) {
+          setChatEvent(message);
+          return;
+        }
+        if (isCommentaryEvent(message)) {
+          setBalls((current) => current.map((ball) =>
+            ball.seq === message.seq
+              ? {
+                  ...ball,
+                  commentary: message.commentary,
+                  commentaryStatus: "READY",
+                  commentaryGeneratedAt: new Date().toISOString()
+                }
+              : ball
+          ));
+          return;
+        }
         if (!isBallMessage(message)) {
           setError("Received an invalid live update");
         }
@@ -280,6 +323,7 @@ export function useLiveMatch() {
     status,
     predictionEvent,
     leaderboard,
+    chatEvent,
     refresh
   };
 }

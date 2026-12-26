@@ -5,6 +5,10 @@ import { useLiveMatch } from "../hooks/useLiveMatch";
 import { usePredictions } from "../hooks/usePredictions";
 import PredictionPanel from "../components/PredictionPanel";
 import LeaderboardPanel from "../components/LeaderboardPanel";
+import ChatPanel from "../components/ChatPanel";
+import AskPanel from "../components/AskPanel";
+import { useChat } from "../hooks/useChat";
+import { useAsk } from "../hooks/useAsk";
 
 export default function HomePage() {
   const { user, logout } = useAuth();
@@ -16,6 +20,7 @@ export default function HomePage() {
     status,
     predictionEvent,
     leaderboard: liveLeaderboard,
+    chatEvent,
     refresh
   } = useLiveMatch();
   const predictionState = usePredictions({
@@ -24,6 +29,12 @@ export default function HomePage() {
     predictionEvent,
     leaderboardEvent: liveLeaderboard
   });
+  const chatState = useChat({
+    matchId: "demo",
+    user,
+    chatEvent
+  });
+  const askState = useAsk("demo");
   const statusLabel = status === "connected"
     ? "Live"
     : status === "auth-required"
@@ -92,6 +103,22 @@ export default function HomePage() {
               currentUserId={user?.id}
               loading={predictionState.loading}
               disconnected={status !== "connected"}
+            />
+          </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <ChatPanel
+              messages={chatState.messages}
+              loading={chatState.loading}
+              error={chatState.error}
+              submitting={chatState.submitting}
+              authenticated={Boolean(user)}
+              onSend={chatState.send}
+            />
+            <AskPanel
+              answer={askState.answer}
+              loading={askState.loading}
+              error={askState.error}
+              onAsk={askState.ask}
             />
           </div>
         </div>

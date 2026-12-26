@@ -26,6 +26,9 @@ function delivery(overrides: Partial<Delivery>): Delivery {
     batter: "Batter 1",
     bowler: "Bowler 1",
     timestamp: "2026-12-24T00:00:00.000Z",
+    commentary: null,
+    commentaryStatus: "PENDING",
+    commentaryGeneratedAt: null,
     ...overrides
   };
 }

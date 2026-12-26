@@ -3,6 +3,8 @@ export interface ChatEvent {
   matchId: string;
   message: {
     id: string;
+    matchId: string;
+    userId: string;
     text: string;
     createdAt: string;
     user: {
