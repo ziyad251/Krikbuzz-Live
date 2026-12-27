@@ -98,6 +98,31 @@ describe("demo simulator", () => {
     await simulator.stop();
   });
 
+  it("can simulate one delivery while the background interval is stopped", async () => {
+    const repository = createRepository();
+    const onDelivery = vi.fn();
+    const simulator = new DemoSimulator({
+      repository,
+      generator: () => ({
+        deliveryType: DeliveryType.NORMAL,
+        runsOffBat: 1,
+        wideRuns: 0,
+        noBallRuns: 0,
+        byeRuns: 0,
+        legByeRuns: 0
+      }),
+      intervalMs: 60_000,
+      instanceId: "test-instance",
+      onDelivery
+    });
+
+    const delivery = await simulator.simulateOne();
+
+    expect(delivery?.seq).toBe(1);
+    expect(repository.persistDelivery).toHaveBeenCalledTimes(1);
+    expect(onDelivery).toHaveBeenCalledTimes(1);
+  });
+
   it("broadcasts only the delivery returned by a successful transaction", async () => {
     const repository = createRepository();
     const onDelivery = vi.fn();

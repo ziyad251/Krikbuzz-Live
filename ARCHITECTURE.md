@@ -91,6 +91,8 @@ The `(matchId, seq)` uniqueness constraint prevents duplicate sequence writes. A
 
 `GET /api/matches/:id/balls?since=<seq>` queries deliveries with `seq > since`, ordered ascending.
 
+`POST /api/matches/:id/simulate` is fan-role protected by admin authorization and invokes the same simulator tick logic. It waits for an active tick to finish, then persists one additional delivery through the database-backed lease and sequence transaction.
+
 The frontend initially loads the match and ball history through REST, then opens an authenticated WebSocket with the latest sequence. REST remains a recovery mechanism for sequence gaps and failed connections.
 
 ## WebSocket architecture

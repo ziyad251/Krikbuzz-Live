@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import { MatchNotFoundError, matchService } from "../services/match.service";
+import { demoSimulator } from "../simulator";
+import { AuthenticatedRequest } from "../middleware/auth.middleware";
 
 function errorStatus(error: unknown) {
   return error instanceof MatchNotFoundError ? 404 : 500;
@@ -51,4 +53,18 @@ export async function getBalls(req: Request, res: Response) {
       error: error instanceof Error ? error.message : "Failed to load ball history"
     });
   }
+}
+
+export async function simulateMatch(req: AuthenticatedRequest, res: Response) {
+  const id = req.params.id;
+  if (typeof id !== "string" || id !== "demo") {
+    return res.status(404).json({ error: "Match was not found" });
+  }
+
+  const ball = await demoSimulator.simulateOne();
+  if (!ball) {
+    return res.status(409).json({ error: "Simulator is busy or unavailable" });
+  }
+
+  return res.status(201).json({ ball });
 }

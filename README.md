@@ -138,6 +138,7 @@ Chat and commentary events use:
 - `GET /api/matches`
 - `GET /api/matches/:id`
 - `GET /api/matches/:id/balls?since=<seq>`
+- `POST /api/matches/:id/simulate` — admin-only manual delivery trigger
 - `GET /api/health`
 
 `GET /api/matches` returns `{ "matches": [...] }`.
@@ -178,6 +179,8 @@ Chat and commentary events use:
 ```
 
 The `since` value is a non-negative integer. Returned deliveries are ordered by increasing `seq`, and only deliveries after `since` are included.
+
+The admin-only simulate endpoint persists one delivery through the same simulator transaction and sequence/lease logic used by the background demo. It returns `{ "ball": {...} }`.
 
 ## Prediction APIs
 

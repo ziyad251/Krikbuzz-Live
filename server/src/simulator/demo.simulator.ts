@@ -93,9 +93,9 @@ export class DemoSimulator {
     }
   }
 
-  async runTick(): Promise<void> {
+  async runTick(): Promise<PersistedDelivery | null> {
     if (!this.running || this.tickInProgress) {
-      return;
+      return null;
     }
 
     this.tickInProgress = true;
@@ -108,7 +108,7 @@ export class DemoSimulator {
           this.nextLeaseUntil()
         );
         if (!this.lockAcquired) {
-          return;
+          return null;
         }
       } else {
         const renewed = await this.repository.renewSimulatorLock(
@@ -124,7 +124,7 @@ export class DemoSimulator {
             this.nextLeaseUntil()
           );
           if (!this.lockAcquired) {
-            return;
+            return null;
           }
         }
       }
@@ -150,13 +150,33 @@ export class DemoSimulator {
         delivery
       });
       await this.onDelivery?.(persistedDelivery);
+      return persistedDelivery;
     } catch (error) {
       if (error instanceof SimulatorLockLostError) {
         this.lockAcquired = false;
       }
       this.logger.error("Demo simulator tick failed", error);
+      return null;
     } finally {
       this.tickInProgress = false;
+    }
+  }
+
+  async simulateOne(): Promise<PersistedDelivery | null> {
+    const wasRunning = this.running;
+    this.running = true;
+    try {
+      for (let attempt = 0; attempt < 100 && this.tickInProgress; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      if (this.tickInProgress) {
+        return null;
+      }
+      return await this.runTick();
+    } finally {
+      if (!wasRunning) {
+        this.running = false;
+      }
     }
   }
 
