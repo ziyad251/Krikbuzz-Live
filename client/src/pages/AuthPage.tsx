@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-export default function AuthPage() {
-  const { mode = "login" } = useParams();
+interface AuthPageProps {
+  mode?: "login" | "signup";
+}
+
+export default function AuthPage({ mode = "login" }: AuthPageProps) {
   const isSignup = mode === "signup";
   const { login, signup } = useAuth();
   const navigate = useNavigate();
@@ -42,16 +45,16 @@ export default function AuthPage() {
           {isSignup && (
             <label className="block text-sm font-medium">
               Name
-              <input required value={name} onChange={(event) => setName(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-teal-400" />
+              <input required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-teal-400" />
             </label>
           )}
           <label className="block text-sm font-medium">
             Email
-            <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-teal-400" />
+            <input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-teal-400" />
           </label>
           <label className="block text-sm font-medium">
             Password
-            <input required type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-teal-400" />
+            <input required type="password" minLength={8} autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-teal-400" />
           </label>
           <button disabled={loading} className="w-full rounded-xl bg-teal-400 px-4 py-3 font-bold text-slate-950 transition hover:bg-teal-300 disabled:opacity-60">
             {loading ? "Please wait…" : isSignup ? "Create account" : "Sign in"}

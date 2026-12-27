@@ -14,7 +14,16 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
     const saved = localStorage.getItem("krikbuzz_user");
-    return saved ? JSON.parse(saved) as AuthUser : null;
+    if (!saved) {
+      return null;
+    }
+    try {
+      return JSON.parse(saved) as AuthUser;
+    } catch {
+      localStorage.removeItem("krikbuzz_user");
+      localStorage.removeItem("krikbuzz_token");
+      return null;
+    }
   });
 
   async function persistAuth(response: AuthResponse) {

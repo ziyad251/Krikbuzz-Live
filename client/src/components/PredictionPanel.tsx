@@ -16,6 +16,7 @@ interface PredictionPanelProps {
   error: string | null;
   submitting: boolean;
   confirmation: string | null;
+  authenticated: boolean;
   onSubmit(bucket: PredictionBucket): Promise<void>;
 }
 
@@ -28,6 +29,7 @@ export default function PredictionPanel({
   error,
   submitting,
   confirmation,
+  authenticated,
   onSubmit
 }: PredictionPanelProps) {
   const [selected, setSelected] = useState<PredictionBucket>("6-10");
@@ -63,7 +65,11 @@ export default function PredictionPanel({
             </p>
           )}
 
-          {match.predictionOpen && !current ? (
+          {!authenticated ? (
+            <p className="mt-5 rounded-xl border border-teal-400/20 bg-teal-400/10 p-3 text-sm text-teal-200">
+              Sign in to submit a prediction for this over.
+            </p>
+          ) : match.predictionOpen && !current ? (
             <div className="mt-5">
               <div className="grid grid-cols-3 gap-2">
                 {buckets.map((bucket) => (

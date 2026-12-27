@@ -1,4 +1,5 @@
 import { useAuth } from "../context/AuthContext";
+import { Link } from "react-router-dom";
 import BallFeed from "../components/BallFeed";
 import Scorecard from "../components/Scorecard";
 import { useLiveMatch } from "../hooks/useLiveMatch";
@@ -48,7 +49,14 @@ export default function HomePage() {
             : "Connecting";
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-5 py-8">
+    <>
+      <a
+        href="#match-main"
+        className="sr-only z-50 rounded-lg bg-teal-400 px-4 py-3 font-bold text-slate-950 focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+      >
+        Skip to match centre
+      </a>
+      <main id="match-main" className="mx-auto min-h-screen max-w-5xl px-5 py-8">
       <header className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-5 py-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-teal-400">Krikbuzz Live</p>
@@ -58,10 +66,34 @@ export default function HomePage() {
           <span aria-live="polite" className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
             {statusLabel}
           </span>
-          {user && (
-            <button onClick={logout} className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5">
-              Sign out
-            </button>
+          {user ? (
+            <>
+              <span className="hidden text-right text-xs text-slate-400 sm:block">
+                <span className="block font-semibold text-slate-200">{user.name}</span>
+                {user.role}
+              </span>
+              <button
+                onClick={logout}
+                className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <nav aria-label="Account navigation" className="flex gap-2">
+              <Link
+                to="/login"
+                className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/signup"
+                className="rounded-lg bg-teal-400 px-3 py-2 text-sm font-bold text-slate-950 hover:bg-teal-300"
+              >
+                Sign up
+              </Link>
+            </nav>
           )}
         </div>
       </header>
@@ -92,6 +124,7 @@ export default function HomePage() {
               error={predictionState.error}
               submitting={predictionState.submitting}
               confirmation={predictionState.confirmation}
+              authenticated={Boolean(user)}
               onSubmit={(bucket) => predictionState.submit(
                 matchResponse.match.currentInnings,
                 matchResponse.match.upcomingOver,
@@ -123,6 +156,7 @@ export default function HomePage() {
           </div>
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }
