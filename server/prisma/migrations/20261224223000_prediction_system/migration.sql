@@ -7,12 +7,12 @@ CREATE TABLE "predictions" (
     "matchId" TEXT NOT NULL,
     "inningsId" TEXT NOT NULL,
     "innings" INTEGER NOT NULL,
-    "over" INTEGER NOT NOT NULL,
+    "over" INTEGER NOT NULL,
     "predictedBucket" "PredictionBucket" NOT NULL,
     "actualBucket" "PredictionBucket",
     "points" INTEGER NOT NULL DEFAULT 0,
     "status" "PredictionStatus" NOT NULL DEFAULT 'PENDING',
-    "createdAt" TIMESTAMP(3) NOT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "scoredAt" TIMESTAMP(3),
 
     CONSTRAINT "predictions_pkey" PRIMARY KEY ("id")
